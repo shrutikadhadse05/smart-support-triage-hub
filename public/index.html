@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Support & Lead Triage Hub</title>
+<style>
+  :root {
+    --bg:#f6f7fb; --card:#fff; --text:#1c2230; --muted:#6b7385; --line:#e4e7ef;
+    --brand:#3b5bdb; --brand-d:#2f49b5;
+    --high:#c92a2a; --high-bg:#ffe3e3; --med:#b35c00; --med-bg:#fff0d6; --low:#2b8a3e; --low-bg:#dff5e3;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#12151c; --card:#1b202b; --text:#e8ebf3; --muted:#98a1b5; --line:#2c3341;
+      --high-bg:#4a1f22; --med-bg:#4a3516; --low-bg:#1c3a25; --high:#ff8787; --med:#ffc078; --low:#8ce99a; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--text); }
+  header { padding:20px 24px; border-bottom:1px solid var(--line); background:var(--card); }
+  header h1 { margin:0; font-size:20px; }
+  header p { margin:2px 0 0; color:var(--muted); font-size:13px; }
+  main { max-width:1200px; margin:0 auto; padding:24px; display:grid; gap:24px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px; }
+  h2 { margin:0 0 14px; font-size:16px; }
+  form { display:grid; gap:12px; }
+  .row { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  @media (max-width:640px){ .row { grid-template-columns:1fr; } main{padding:12px;} }
+  label { display:grid; gap:4px; font-size:13px; font-weight:600; }
+  input, textarea, select { font:inherit; padding:9px 11px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--text); }
+  input:focus, textarea:focus, select:focus { outline:2px solid var(--brand); outline-offset:0; }
+  textarea { min-height:96px; resize:vertical; }
+  .err { color:var(--high); font-size:12px; font-weight:400; min-height:1em; }
+  button { font:inherit; font-weight:600; border:0; border-radius:8px; padding:10px 16px; background:var(--brand); color:#fff; cursor:pointer; }
+  button:hover { background:var(--brand-d); }
+  button:disabled { opacity:.6; cursor:wait; }
+  .toolbar { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px; }
+  .toolbar .group { display:flex; gap:8px; align-items:center; }
+  .toolbar button.ghost { background:transparent; color:var(--text); border:1px solid var(--line); }
+  .table-wrap { overflow-x:auto; }
+  table { width:100%; border-collapse:collapse; min-width:860px; }
+  th, td { text-align:left; padding:10px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); }
+  .badge { display:inline-block; padding:2px 9px; border-radius:999px; font-size:12px; font-weight:600; white-space:nowrap; }
+  .cat { background:var(--line); }
+  .cat.manual { background:var(--med-bg); color:var(--med); }
+  .High { background:var(--high-bg); color:var(--high); }
+  .Medium { background:var(--med-bg); color:var(--med); }
+  .Low { background:var(--low-bg); color:var(--low); }
+  .reply { max-width:340px; color:var(--muted); font-size:13px; }
+  .sub { color:var(--muted); font-size:12px; }
+  .empty { text-align:center; color:var(--muted); padding:30px 0; }
+  .toast { position:fixed; bottom:18px; right:18px; background:var(--text); color:var(--bg); padding:10px 14px; border-radius:8px; opacity:0; transition:opacity .2s; pointer-events:none; max-width:320px; }
+  .toast.show { opacity:1; }
+  .copy { background:transparent; color:var(--brand); padding:0; font-size:12px; margin-top:4px; }
+  .copy:hover { background:transparent; text-decoration:underline; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Smart Support &amp; Lead Triage Hub</h1>
+  <p>Submit a customer message. The AI sorts it, rates urgency and drafts a reply.</p>
+</header>
+<main>
+  <section class="card">
+    <h2>New inquiry</h2>
+    <form id="form" novalidate>
+      <div class="row">
+        <label>Name <input name="name" maxlength="100" autocomplete="name"><span class="err" data-for="name"></span></label>
+        <label>Email or phone <input name="contact" autocomplete="email"><span class="err" data-for="contact"></span></label>
+      </div>
+      <label>Message <textarea name="message" maxlength="2000"></textarea><span class="err" data-for="message"></span></label>
+      <div><button id="submit" type="submit">Submit &amp; triage</button></div>
+    </form>
+  </section>
+
+  <section class="card">
+    <div class="toolbar">
+      <h2 style="margin:0">Inbox <span id="count" class="sub"></span></h2>
+      <div class="group">
+        <label style="display:flex;align-items:center;gap:6px;font-weight:600">Filter
+          <select id="filter">
+            <option value="">All</option><option>New</option><option>Reviewed</option><option>Resolved</option>
+          </select>
+        </label>
+        <button class="ghost" id="refresh" type="button">Refresh</button>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Received</th><th>From</th><th>Message / Summary</th><th>Category</th><th>Urgency</th><th>Suggested reply</th><th>Status</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let toastTimer;
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 3500); }
+
+async function api(path, opts) {
+  const res = await fetch(path, { headers: { 'Content-Type': 'application/json' }, ...opts });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) { const e = new Error(data.error || `Request failed (${res.status})`); e.fields = data.fields; throw e; }
+  return data;
+}
+
+async function load() {
+  try {
+    const f = $('#filter').value;
+    const items = await api('/api/inquiries' + (f ? `?status=${f}` : ''));
+    $('#count').textContent = `(${items.length})`;
+    $('#rows').innerHTML = items.length ? items.map(row).join('') : '<tr><td colspan="7" class="empty">No inquiries yet.</td></tr>';
+  } catch (e) { toast('Could not load inbox: ' + e.message); }
+}
+
+function row(i) {
+  const manual = i.category === 'Needs Manual Review';
+  const d = new Date(i.created_at);
+  return `<tr>
+    <td class="sub">${esc(d.toLocaleString())}</td>
+    <td><strong>${esc(i.name)}</strong><div class="sub">${esc(i.contact)}</div></td>
+    <td>${esc(i.message.length > 140 ? i.message.slice(0,140) + '...' : i.message)}<div class="sub">${esc(i.summary)}</div></td>
+    <td><span class="badge cat ${manual ? 'manual' : ''}" ${i.error_note ? `title="Fallback reason: ${esc(i.error_note)}"` : ''}>${esc(i.category)}</span></td>
+    <td><span class="badge ${esc(i.urgency)}">${esc(i.urgency)}</span></td>
+    <td class="reply">${esc(i.suggested_reply)}<br><button class="copy" data-copy="${i.id}">Copy</button></td>
+    <td><select data-id="${i.id}" class="status">
+      ${['New','Reviewed','Resolved'].map((s) => `<option ${s === i.status ? 'selected' : ''}>${s}</option>`).join('')}
+    </select></td>
+  </tr>`;
+}
+
+$('#rows').addEventListener('change', async (e) => {
+  if (!e.target.matches('select.status')) return;
+  try { await api(`/api/inquiries/${e.target.dataset.id}`, { method: 'PATCH', body: JSON.stringify({ status: e.target.value }) }); toast('Status updated'); load(); }
+  catch (err) { toast(err.message); load(); }
+});
+
+$('#rows').addEventListener('click', (e) => {
+  if (!e.target.matches('button.copy')) return;
+  const text = e.target.parentElement.firstChild.textContent;
+  navigator.clipboard?.writeText(text).then(() => toast('Reply copied'));
+});
+
+$('#form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  document.querySelectorAll('.err').forEach((s) => (s.textContent = ''));
+  const btn = $('#submit'); btn.disabled = true; btn.textContent = 'Triaging...';
+  try {
+    const body = Object.fromEntries(new FormData(e.target));
+    const saved = await api('/api/inquiries', { method: 'POST', body: JSON.stringify(body) });
+    e.target.reset();
+    toast(saved.triage_source === 'fallback' ? 'Saved, but AI was unavailable so it needs manual review' : `Saved as ${saved.category} / ${saved.urgency}`);
+    load();
+  } catch (err) {
+    if (err.fields) Object.entries(err.fields).forEach(([k, v]) => { const s = document.querySelector(`.err[data-for="${k}"]`); if (s) s.textContent = v; });
+    else toast(err.message);
+  } finally { btn.disabled = false; btn.textContent = 'Submit & triage'; }
+});
+
+$('#filter').addEventListener('change', load);
+$('#refresh').addEventListener('click', load);
+load();
+</script>
+</body>
+</html>

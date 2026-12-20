@@ -1,0 +1,19 @@
+{
+  "name": "smart-support-lead-triage-hub",
+  "version": "1.0.0",
+  "description": "Smart Support & Lead Triage Hub - AI-powered inquiry triage (Express + Postgres/SQLite + Groq)",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node --watch server/index.js",
+    "test": "node --test server/triage.test.js"
+  },
+  "engines": { "node": ">=22.13" },
+  "license": "MIT",
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "pg": "^8.12.0"
+  }
+}
